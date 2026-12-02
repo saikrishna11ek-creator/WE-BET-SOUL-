@@ -34,3 +34,12 @@ IF THE PAGE AND THE SERVER ARE ON DIFFERENT ADDRESSES
   for example   SERVER_URL="wss://yourgame.onrender.com"
 
 "Play with bots" works everywhere, even without the server.
+
+WHAT'S NEW IN THIS VERSION (re-upload BOTH server.js and index.html)
+  - Leave button (door icon): go back to the home screen. During a game you have 30 seconds to
+    rejoin with the same room code and name; after that you are out and your cards go to the market.
+  - Voice chat (microphone button): needs the online server and a browser that allows the microphone
+    (the https address from Render is fine). It connects players directly using a free public STUN
+    server, so on some mobile or office networks it may not connect (that would need a TURN server).
+  - Text chat and stickers (chat bubble button).
+  - Starting coins = cards each + 3. Extra cards and cards of eliminated players go to the market.
