@@ -7,6 +7,20 @@ const HTML = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const SCRIPT = HTML.match(/<script>([\s\S]*)<\/script>/)[1].replace(/const IMG=\{[\s\S]*?\};\nconst COL=/, 'const IMG={};\nconst COL=');
 const stub = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : stub), apply: () => stub, set: () => true });
 const STK = ['😂','🤣','😭','😡','😎','😱','🔥','💀','👏','🤝','🙏','😈','💰','😴','🤔','❤️'];
+let ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
+// For voice chat across different networks a TURN relay is needed. Set ONE of these on your host:
+//   TURN_API_KEY = your free Open Relay (metered.ca) API key      or      ICE_SERVERS = a JSON list of ICE servers
+async function loadIce() {
+  try {
+    if (process.env.ICE_SERVERS) ICE = JSON.parse(process.env.ICE_SERVERS);
+    else if (process.env.TURN_API_KEY) {
+      const r = await fetch('https://openrelayproject.metered.ca/api/v1/turn/credentials?apiKey=' + encodeURIComponent(process.env.TURN_API_KEY));
+      const j = await r.json();
+      if (Array.isArray(j) && j.length) ICE = [{ urls: 'stun:stun.l.google.com:19302' }].concat(j);
+    }
+  } catch (e) { console.error('ICE setup failed:', e.message); }
+}
+loadIce(); setInterval(loadIce, 6 * 60 * 60 * 1000);
 const ALPHA = 'abcdefghjkmnpqrstuvwxyz23456789';
 const rooms = new Map(), pids = new Map(), conns = new Set();
 
@@ -55,11 +69,11 @@ setInterval(() => conns.forEach(c => frame(c.sock, 9, Buffer.alloc(0))), 25000);
 
 // ---- rooms ----
 function run(room, code) { try { return vm.runInContext(code, room.ctx); } catch (e) { console.error('room error', room.code, e.message); } }
-function makeRoom(code, hostPid, sc, mb) {
-  const room = { code, ctx: null, socks: new Map(), hb: null, idle: null };
+function makeRoom(code, hostPid, sc, mb, duel) {
+  const room = { code, ctx: null, socks: new Map(), hb: null, idle: null, max: duel ? 2 : 8 };
   const L = {};
   const sandbox = {
-    document: stub, setTimeout, clearTimeout, setInterval, clearInterval, Date, Math, JSON, Promise, console, __L: L,
+    document: stub, window: stub, navigator: stub, setTimeout, clearTimeout, setInterval() { return 0; }, clearInterval, Date, Math, JSON, Promise, console, __L: L,
     __out(topic, data) {
       if (topic === 'state') room.socks.forEach(c => send(c, { t: 'm', topic: 'state', data }));
       else if (topic === 'hand') room.socks.forEach((c, pid) => send(c, { t: 'm', topic: 'hand', data: { h: { [pid]: (data.h && data.h[pid]) || [] } } }));
@@ -67,7 +81,7 @@ function makeRoom(code, hostPid, sc, mb) {
   };
   room.ctx = vm.createContext(sandbox);
   vm.runInContext(SCRIPT, room.ctx);
-  vm.runInContext('draw=function(){};room={emit(t,d){__out(t,d);return Promise.resolve()},on(t,f){(__L[t]=__L[t]||[]).push(f)}};host=true;bots=false;COINS=' + sc + ';MAXB=' + mb + ';me=' + JSON.stringify(hostPid) + ';hostId=me;newH();wire();', room.ctx);
+  vm.runInContext('draw=function(){};room={emit(t,d){__out(t,d);return Promise.resolve()},on(t,f){(__L[t]=__L[t]||[]).push(f)}};host=true;bots=false;COINS=' + sc + ';MAXB=' + mb + ';me=' + JSON.stringify(hostPid) + ';hostId=me;newH();wire();' + (duel ? 'H.duel=true;' : ''), room.ctx);
   room.hb = setInterval(() => { room.tick = (room.tick || 0) + 1; if (room.tick % 3 === 0 || run(room, 'H.pl.some(p=>p.away||p.sbd)')) run(room, 'pub()'); }, 1000);
   return room;
 }
@@ -87,21 +101,22 @@ function onMsg(c, txt) {
       if (rooms.size >= 500) { send(c, { t: 'err', msg: 'Server is full. Try again later.' }); return; }
       let code; do { code = Array.from({ length: 5 }, () => ALPHA[crypto.randomInt(ALPHA.length)]).join(''); } while (rooms.has(code));
       const sc = [7, 10, 14].includes(+m.sc) ? +m.sc : 10, mb = [3, 6, 10].includes(+m.mb) ? +m.mb : 6;
-      room = makeRoom(code, pid, sc, mb); rooms.set(code, room);
+      room = makeRoom(code, pid, sc, mb, !!m.duel); rooms.set(code, room);
     } else {
       room = rooms.get(String(m.code || '').toLowerCase().replace(/[^a-z0-9]/g, ''));
       if (!room) { send(c, { t: 'err', msg: 'Room not found. Check the code.' }); return; }
-      if (room.socks.size >= 8 && !room.socks.has(pid)) { send(c, { t: 'err', msg: 'Room is full.' }); return; }
+      if (room.socks.size >= room.max && !room.socks.has(pid)) { send(c, { t: 'err', msg: room.max === 2 ? 'This Solo Kings (1 v 1) room is full.' : 'Room is full.' }); return; }
     }
     const old = room.socks.get(pid); if (old && old !== c) { old.pid = null; old.sock.destroy(); }
     c.pid = pid; c.room = room; room.socks.set(pid, c);
     clearTimeout(room.idle);
     if (room.goneT && room.goneT[pid]) clearTimeout(room.goneT[pid]);
-    send(c, { t: 'welcome', id: pid, code: room.code });
+    send(c, { t: 'welcome', id: pid, code: room.code, ice: ICE });
     run(room, 'back(' + JSON.stringify(pid) + ')');
     run(room, 'pub()');
     return;
   }
+  if (m.t === 'ping') { send(c, { t: 'pong' }); return; }
   if (m.t === 'm' && (m.topic === 'join' || m.topic === 'act') && c.room) deliver(c.room, m.topic, c.pid, m.data);
   else if (m.t === 'sig' && c.room && typeof m.to === 'string' && JSON.stringify(m.data || {}).length < 20000) { const t = c.room.socks.get(m.to); if (t) send(t, { t: 'sig', from: c.pid, data: m.data }); }
   else if (m.t === 'chat' && c.room) {

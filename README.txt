@@ -43,3 +43,20 @@ WHAT'S NEW IN THIS VERSION (re-upload BOTH server.js and index.html)
     server, so on some mobile or office networks it may not connect (that would need a TURN server).
   - Text chat and stickers (chat bubble button).
   - Starting coins = cards each + 3. Extra cards and cards of eliminated players go to the market.
+
+LATEST CHANGES (re-upload server.js and index.html)
+  - Your game now survives a page refresh or a network drop: it reconnects you to your room by itself
+    (your seat is kept; leaving with the Leave button or being away over 30 seconds still counts as leaving).
+  - Solo Kings: choose "Solo Kings (1 v 1)" when creating a room (15 cards each, 7 in the market).
+  - How to play menu (book button) on the home page and in the game.
+  - New layout (inventory on the right, market below the players), logo, smarter bots.
+
+VOICE CHAT ACROSS DIFFERENT NETWORKS (important)
+  Voice goes directly between players. On many phone networks and some home/office networks a direct
+  connection is blocked, so a "relay" (TURN) server is needed. The simplest free option:
+   1. Create a free account at metered.ca (Open Relay) and copy your API key.
+   2. On Render open your service > Environment > Add Environment Variable:
+        TURN_API_KEY = (your key)
+   3. Save; Render redeploys. Voice then connects on far more networks.
+  (Advanced: set ICE_SERVERS to a JSON list of ICE servers instead.)
+  The microphone button shows how many voice links are connected, for example "2/3".
