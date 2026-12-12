@@ -60,3 +60,11 @@ VOICE CHAT ACROSS DIFFERENT NETWORKS (important)
    3. Save; Render redeploys. Voice then connects on far more networks.
   (Advanced: set ICE_SERVERS to a JSON list of ICE servers instead.)
   The microphone button shows how many voice links are connected, for example "2/3".
+
+NEWEST VERSION (re-upload server.js and index.html)
+  - Coins, card counts, the activity log and the winner only change AFTER the cards finish turning over.
+  - Winner finale (crown, fireworks, confetti and a fanfare) when a game ends.
+  - New look: animated backgrounds, glowing table, glossy buttons, 5 themes (palette button at the top).
+  - Install as an app: Android Chrome > menu > Install app; PC Chrome/Edge > install icon in the address bar;
+    iPhone > Share > Add to Home Screen. (server.js now serves the install files.)
+  - Android APK: see IBETIA-Android-Project.zip (APK-README.txt inside) - GitHub builds the APK for you.
